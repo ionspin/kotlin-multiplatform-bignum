@@ -623,9 +623,20 @@ class BigInteger internal constructor(wordArray: WordArray, requestedSign: Sign)
     /**
      * Arithmetic shift right. Shifts the number to the right, by required places of bits, sign is preserved.
      * Negative places shift the number to the left by the same number of bits instead.
+     *
+     * For negative values this rounds toward negative infinity (two's-complement arithmetic shift,
+     * matching `java.math.BigInteger.shiftRight`), i.e. `-5 shr 1 == -3`, not `-2`.
      */
     override infix fun shr(places: Int): BigInteger {
         val result = BigInteger(arithmetic.shiftRight(this.magnitude, places), sign)
+        if (sign == Sign.NEGATIVE && places > 0) {
+            // An arithmetic shift right of a negative value rounds toward negative infinity.
+            // The magnitude shift above truncates toward zero, so when any set bit is discarded
+            // the (negative) result must be decreased by one.
+            val discardedBits = result.shl(places).compareTo(this) != 0
+            val rounded = if (discardedBits) result - ONE else result
+            return if (rounded.isZero()) ZERO else rounded
+        }
         if (result.isZero()) {
             return ZERO
         }
